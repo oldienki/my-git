@@ -144,6 +144,7 @@ signing_key = work.pub
 ```
 
 * Paths for `ssh_key` and `signing_key` can be relative to `~/.config/my-git/keys/`, `~/.ssh/`, or specified as absolute paths.
+* Optional `github_user` (or `git_user`) is used by `git-cargo-init` as the fallback owner when constructing the workspace `repository` URL if `remote.origin.url` is not configured.
 
 ### Publish Token Fields
 
@@ -457,7 +458,47 @@ git-protect --all
 
 ---
 
-### 9. `git-cargo-publish`
+### 9. `git-cargo-init`
+
+Scaffolds a Rust Cargo workspace—or adds a new crate to an existing workspace—inside an initialized Git repository bound to a `my-git` profile.
+
+```bash
+git-cargo-init [-p <package>] [--bin] [directory]
+```
+
+#### Options:
+
+* `-p`, `--package <name>`: Create a specific crate under `crates/<name>`. If root `Cargo.toml` exists, adds the crate to the workspace. Defaults to `shared` when scaffolding a new workspace.
+* `--bin`: Generate a binary crate (`src/main.rs` with a `[[bin]]` target) instead of a library crate (`src/lib.rs`).
+* `-h`, `--help`: Show usage instructions.
+
+#### Examples:
+
+```bash
+# Initialize a new workspace with default library crate crates/shared
+git-cargo-init
+
+# Add a binary crate crates/cli (src/main.rs) to an existing workspace
+git-cargo-init -p cli --bin
+
+# Add a library crate crates/api inside ./app-rs
+git-cargo-init ./app-rs -p api
+```
+
+#### What it does:
+
+1. Verifies the target directory (default `.`) is inside a Git working tree and resolves the bound `my-git` profile via `my-git.profile` or `user.email`.
+2. Extracts `name`, `email`, and optional `github_user` / `git_user` from the profile; derives the project name and `repository` URL from `remote.origin.url` (or the repository folder name), normalizing to lowercase and stripping any trailing `-rs` suffix.
+3. **New workspace mode** (when root `Cargo.toml` does not exist):
+   * Generates root `Cargo.toml` with `[workspace]` (`resolver = "2"`), `[workspace.package]` (`edition = "2024"`, `rust-version = "1.85"`, `license = "MIT OR Apache-2.0"`, profile `authors`, and `repository`), and `[workspace.dependencies]`.
+   * Scaffolds the initial crate under `crates/<name>/` (default `crates/shared`) with starter code and unit tests, registering library crates in `[workspace.dependencies]`.
+   * Creates `.gitignore`, `run-tests.sh`, `Justfile` (including `test`, `fmt`, `fmt-check`, `lint`, `bump-version`, `check`, and a `publish` recipe using `git-cargo-publish`), `LICENSE-MIT`, `LICENSE-APACHE`, and `docs/.gitkeep`.
+4. **Add-crate mode** (when root `Cargo.toml` exists; requires `-p <package>`):
+   * Scaffolds `crates/<name>/` as a library or binary crate and registers it in `[workspace].members` (and `[workspace.dependencies]` for library crates).
+
+---
+
+### 10. `git-cargo-publish`
 
 Publishes a Rust crate with `cargo publish` using the `cargo_token` of the profile matching the repository's `user.email`.
 
@@ -469,7 +510,7 @@ Reads `git config user.email`, finds the matching profile, resolves `cargo_token
 
 ---
 
-### 10. `git-pypi-publish`
+### 11. `git-pypi-publish`
 
 Uploads a Python package to PyPI with `twine` using the profile's `pypi_token`.
 
@@ -481,7 +522,7 @@ Resolves the token into `TWINE_PASSWORD` with `TWINE_USERNAME=__token__`, then r
 
 ---
 
-### 11. `git-uv-publish`
+### 12. `git-uv-publish`
 
 Publishes a Python package with `uv publish` using the profile's `pypi_token`.
 
@@ -493,7 +534,7 @@ Resolves the token into `UV_PUBLISH_TOKEN` and forwards all arguments.
 
 ---
 
-### 12. `git-docker-publish`
+### 13. `git-docker-publish`
 
 Pushes a Docker/OCI image using the profile's `docker_token`, with authentication isolated in an ephemeral `DOCKER_CONFIG` (leaves `~/.docker/config.json` untouched).
 

@@ -181,3 +181,47 @@ _git_protect_complete() {
 }
 complete -F _git_protect_complete git-protect
 
+# Completion for git-cargo-init
+_git_cargo_init() {
+    local cur prev
+    COMPREPLY=()
+    cur="${COMP_WORDS[COMP_CWORD]}"
+    prev="${COMP_WORDS[COMP_CWORD-1]}"
+
+    # Handle value for -p / --package
+    case "$prev" in
+        -p|--package)
+            # Suggest existing crate names under crates/ as reference, or allow free text
+            if [ -d "crates" ]; then
+                local existing_crates
+                existing_crates=$(find crates -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null || true)
+                COMPREPLY=( $(compgen -W "$existing_crates" -- "$cur") )
+            fi
+            return 0
+            ;;
+    esac
+
+    # Handle --package=<val>
+    if [[ "$cur" == --package=* ]]; then
+        local prefix="${cur#--package=}"
+        if [ -d "crates" ]; then
+            local existing_crates
+            existing_crates=$(find crates -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null || true)
+            COMPREPLY=( $(compgen -P "--package=" -W "$existing_crates" -- "$prefix") )
+        fi
+        return 0
+    fi
+
+    # Complete flags
+    if [[ "$cur" == -* ]]; then
+        COMPREPLY=( $(compgen -W "-p --package --bin -h --help" -- "$cur") )
+        return 0
+    fi
+
+    # Complete target directories for positional argument
+    compopt -o dirnames 2>/dev/null || true
+    COMPREPLY=( $(compgen -d -- "$cur") )
+    return 0
+}
+
+complete -F _git_cargo_init git-cargo-init

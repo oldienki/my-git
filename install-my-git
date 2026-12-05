@@ -16,6 +16,7 @@ TOOLS=(
     "git-refresh"
     "git-export-profile"
     "git-import-profile"
+    "git-cargo-init"
     "git-cargo-publish"
     "git-pypi-publish"
     "git-uv-publish"
