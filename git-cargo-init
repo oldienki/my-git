@@ -54,21 +54,24 @@ find_repo_profile() {
 usage() {
     cat <<EOF
 Usage:
-  git-cargo-init [-p <package>] [--bin] [directory]
+  git-cargo-init [-p <package> | -x <package>] [--bin] [directory]
 
 Scaffolds a Rust workspace (or adds a crate to an existing workspace) inside an
 already initialized Git repository bound to a my-git profile.
 
 Options:
-  -p, --package <name>   Create a specific crate under crates/<name>.
-                         If root Cargo.toml exists, adds the crate to the workspace.
-                         If omitted on a new workspace, defaults to 'shared'.
-      --bin              Generate a binary crate (src/main.rs) instead of a library (src/lib.rs).
-  -h, --help             Show this help message.
+  -p, --package <name>        Create crate under crates/<name> named <project>-<name>.
+                              If root Cargo.toml exists, adds the crate to the workspace.
+                              If omitted on a new workspace, defaults to 'shared'.
+  -x, --exact-package <name>  Like -p, but creates the package with exact name <name>
+                              without adding the <project>- prefix.
+      --bin                   Generate a binary crate (src/main.rs) instead of a library (src/lib.rs).
+  -h, --help                  Show this help message.
 
 Examples:
   git-cargo-init                   # Initialize workspace with crates/shared (lib)
-  git-cargo-init -p cli --bin      # Add binary crate crates/cli (src/main.rs)
+  git-cargo-init -p cli --bin      # Add binary crate crates/cli (<project>-cli)
+  git-cargo-init -x mytool --bin   # Add binary crate crates/mytool (mytool)
   git-cargo-init ./app-rs -p api   # Add library crate crates/api inside ./app-rs
 EOF
     exit 1
@@ -76,21 +79,62 @@ EOF
 
 # --- Argument Parsing ---
 PACKAGE_ARG=""
+EXACT_PACKAGE=0
 IS_BIN=0
 POSITIONAL=()
 
 while [ $# -gt 0 ]; do
     case "$1" in
         -p|--package)
-            if [ $# -lt 2 ] || [[ "$2" == -* ]]; then
+            if [ $# -lt 2 ] || [[ "$2" == -* ]] || [ -z "$2" ]; then
                 echo "Error: Option '$1' requires a package name." >&2
                 exit 1
             fi
+            if [ -n "$PACKAGE_ARG" ] && [ "$EXACT_PACKAGE" -eq 1 ]; then
+                echo "Error: Options '-p/--package' and '-x/--exact-package' cannot be used together." >&2
+                exit 1
+            fi
             PACKAGE_ARG="$2"
+            EXACT_PACKAGE=0
             shift 2
             ;;
         --package=*)
+            if [ -n "$PACKAGE_ARG" ] && [ "$EXACT_PACKAGE" -eq 1 ]; then
+                echo "Error: Options '-p/--package' and '-x/--exact-package' cannot be used together." >&2
+                exit 1
+            fi
             PACKAGE_ARG="${1#*=}"
+            if [ -z "$PACKAGE_ARG" ]; then
+                echo "Error: Option '--package' requires a package name." >&2
+                exit 1
+            fi
+            EXACT_PACKAGE=0
+            shift
+            ;;
+        -x|--exact-package)
+            if [ $# -lt 2 ] || [[ "$2" == -* ]] || [ -z "$2" ]; then
+                echo "Error: Option '$1' requires a package name." >&2
+                exit 1
+            fi
+            if [ -n "$PACKAGE_ARG" ] && [ "$EXACT_PACKAGE" -eq 0 ]; then
+                echo "Error: Options '-p/--package' and '-x/--exact-package' cannot be used together." >&2
+                exit 1
+            fi
+            PACKAGE_ARG="$2"
+            EXACT_PACKAGE=1
+            shift 2
+            ;;
+        --exact-package=*)
+            if [ -n "$PACKAGE_ARG" ] && [ "$EXACT_PACKAGE" -eq 0 ]; then
+                echo "Error: Options '-p/--package' and '-x/--exact-package' cannot be used together." >&2
+                exit 1
+            fi
+            PACKAGE_ARG="${1#*=}"
+            if [ -z "$PACKAGE_ARG" ]; then
+                echo "Error: Option '--exact-package' requires a package name." >&2
+                exit 1
+            fi
+            EXACT_PACKAGE=1
             shift
             ;;
         --bin)
@@ -184,8 +228,8 @@ CURRENT_YEAR=$(date +%Y)
 CRATE_DIR_NAME="${PACKAGE_ARG:-shared}"
 CRATE_DIR_NAME=$(echo "$CRATE_DIR_NAME" | tr '[:upper:] _' '[:lower:]--')
 
-if [ "$CRATE_DIR_NAME" = "$PROJECT_NAME" ]; then
-    CRATE_PKG_NAME="$PROJECT_NAME"
+if [ "$EXACT_PACKAGE" -eq 1 ] || [ "$CRATE_DIR_NAME" = "$PROJECT_NAME" ]; then
+    CRATE_PKG_NAME="$CRATE_DIR_NAME"
 else
     CRATE_PKG_NAME="${PROJECT_NAME}-${CRATE_DIR_NAME}"
 fi
@@ -329,7 +373,7 @@ CRATE_KIND="lib"
 # --- Mode 1: Root Cargo.toml Already Exists ---
 if [ -f "Cargo.toml" ]; then
     if [ -z "$PACKAGE_ARG" ]; then
-        echo "Error: Cargo.toml already exists in '$REPO_ROOT'. Pass '-p <package>' to add a new crate." >&2
+        echo "Error: Cargo.toml already exists in '$REPO_ROOT'. Pass '-p <package>' or '-x <package>' to add a new crate." >&2
         exit 1
     fi
 

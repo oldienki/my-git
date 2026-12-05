@@ -188,9 +188,9 @@ _git_cargo_init() {
     cur="${COMP_WORDS[COMP_CWORD]}"
     prev="${COMP_WORDS[COMP_CWORD-1]}"
 
-    # Handle value for -p / --package
+    # Handle value for -p / --package and -x / --exact-package
     case "$prev" in
-        -p|--package)
+        -p|--package|-x|--exact-package)
             # Suggest existing crate names under crates/ as reference, or allow free text
             if [ -d "crates" ]; then
                 local existing_crates
@@ -201,7 +201,7 @@ _git_cargo_init() {
             ;;
     esac
 
-    # Handle --package=<val>
+    # Handle --package=<val> and --exact-package=<val>
     if [[ "$cur" == --package=* ]]; then
         local prefix="${cur#--package=}"
         if [ -d "crates" ]; then
@@ -212,9 +212,19 @@ _git_cargo_init() {
         return 0
     fi
 
+    if [[ "$cur" == --exact-package=* ]]; then
+        local prefix="${cur#--exact-package=}"
+        if [ -d "crates" ]; then
+            local existing_crates
+            existing_crates=$(find crates -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null || true)
+            COMPREPLY=( $(compgen -P "--exact-package=" -W "$existing_crates" -- "$prefix") )
+        fi
+        return 0
+    fi
+
     # Complete flags
     if [[ "$cur" == -* ]]; then
-        COMPREPLY=( $(compgen -W "-p --package --bin -h --help" -- "$cur") )
+        COMPREPLY=( $(compgen -W "-p --package -x --exact-package --bin -h --help" -- "$cur") )
         return 0
     fi
 

@@ -463,12 +463,13 @@ git-protect --all
 Scaffolds a Rust Cargo workspace—or adds a new crate to an existing workspace—inside an initialized Git repository bound to a `my-git` profile.
 
 ```bash
-git-cargo-init [-p <package>] [--bin] [directory]
+git-cargo-init [-p <package> | -x <package>] [--bin] [directory]
 ```
 
 #### Options:
 
-* `-p`, `--package <name>`: Create a specific crate under `crates/<name>`. If root `Cargo.toml` exists, adds the crate to the workspace. Defaults to `shared` when scaffolding a new workspace.
+* `-p`, `--package <name>`: Create a crate under `crates/<name>` with Cargo package name `<project>-<name>` (or `<project>` when `<name>` matches `<project>`). If root `Cargo.toml` exists, adds the crate to the workspace. Defaults to `shared` when scaffolding a new workspace.
+* `-x`, `--exact-package <name>`: Like `-p`, but sets the Cargo package name to `<name>` directly without adding the `<project>-` prefix.
 * `--bin`: Generate a binary crate (`src/main.rs` with a `[[bin]]` target) instead of a library crate (`src/lib.rs`).
 * `-h`, `--help`: Show usage instructions.
 
@@ -478,8 +479,11 @@ git-cargo-init [-p <package>] [--bin] [directory]
 # Initialize a new workspace with default library crate crates/shared
 git-cargo-init
 
-# Add a binary crate crates/cli (src/main.rs) to an existing workspace
+# Add a binary crate crates/cli (package: <project>-cli) to an existing workspace
 git-cargo-init -p cli --bin
+
+# Add a binary crate crates/mytool (package: mytool, without <project>- prefix)
+git-cargo-init -x mytool --bin
 
 # Add a library crate crates/api inside ./app-rs
 git-cargo-init ./app-rs -p api
@@ -493,7 +497,7 @@ git-cargo-init ./app-rs -p api
    * Generates root `Cargo.toml` with `[workspace]` (`resolver = "2"`), `[workspace.package]` (`edition = "2024"`, `rust-version = "1.85"`, `license = "MIT OR Apache-2.0"`, profile `authors`, and `repository`), and `[workspace.dependencies]`.
    * Scaffolds the initial crate under `crates/<name>/` (default `crates/shared`) with starter code and unit tests, registering library crates in `[workspace.dependencies]`.
    * Creates `.gitignore`, `run-tests.sh`, `Justfile` (including `test`, `fmt`, `fmt-check`, `lint`, `bump-version`, `check`, and a `publish` recipe using `git-cargo-publish`), `LICENSE-MIT`, `LICENSE-APACHE`, and `docs/.gitkeep`.
-4. **Add-crate mode** (when root `Cargo.toml` exists; requires `-p <package>`):
+4. **Add-crate mode** (when root `Cargo.toml` exists; requires `-p <package>` or `-x <package>`):
    * Scaffolds `crates/<name>/` as a library or binary crate and registers it in `[workspace].members` (and `[workspace.dependencies]` for library crates).
 
 ---
