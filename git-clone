@@ -6,10 +6,15 @@ KEYS_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/my-git/keys"
 
 usage() {
     cat <<EOF
-Usage: $(basename "$0") <profile> <git-url> [target_directory] [git_flags...]
+Usage: $(basename "$0") <profile> <git-url|repo-name> [target_directory] [git_flags...]
+
+If the repository has no '@', '/', or ':', it is treated as a repository name
+and expanded to git@github.com:<github_org|github_user>/<repo-name> using the
+profile's 'github_org' (or 'github_user' if 'github_org' is not set).
 
 Examples:
   $(basename "$0") work git@github.com:company/repo.git
+  $(basename "$0") work my-repo
   $(basename "$0") work git@github.com:company/repo.git custom-folder --depth 1
 EOF
     exit 1
@@ -22,6 +27,10 @@ fi
 PROFILE="$1"
 REPO_URL="$2"
 shift 2
+
+if [ -z "$PROFILE" ] || [ -z "$REPO_URL" ]; then
+    usage
+fi
 
 PROFILE_FILE="$PROFILES_DIR/$PROFILE"
 
@@ -86,6 +95,8 @@ USER_NAME=""
 USER_EMAIL=""
 SSH_KEY=""
 SIGNING_KEY=""
+GITHUB_ORG=""
+GITHUB_USER=""
 
 while IFS='=' read -r key val || [ -n "$key" ]; do
     # Strip comments and empty lines
@@ -108,6 +119,8 @@ while IFS='=' read -r key val || [ -n "$key" ]; do
         email)       USER_EMAIL="$val" ;;
         ssh_key)     SSH_KEY="$val" ;;
         signing_key) SIGNING_KEY="$val" ;;
+        github_org)  GITHUB_ORG="$val" ;;
+        github_user) GITHUB_USER="$val" ;;
     esac
 done < "$PROFILE_FILE"
 
@@ -115,6 +128,16 @@ done < "$PROFILE_FILE"
 if [ -z "$SSH_KEY" ]; then
     echo "Error: 'ssh_key' is not defined in profile '$PROFILE'" >&2
     exit 1
+fi
+
+# Expand short repository name (without '@', '/', or ':')
+if [[ "$REPO_URL" != *[@/:]* ]]; then
+    GITHUB_OWNER="${GITHUB_ORG:-$GITHUB_USER}"
+    if [ -z "$GITHUB_OWNER" ]; then
+        echo "Error: Neither 'github_org' nor 'github_user' is defined in profile '$PROFILE' to resolve repository '$REPO_URL'" >&2
+        exit 1
+    fi
+    REPO_URL="git@github.com:${GITHUB_OWNER}/${REPO_URL}"
 fi
 
 SSH_KEY_PATH=$(resolve_key_path "$SSH_KEY")

@@ -144,7 +144,8 @@ signing_key = work.pub
 ```
 
 * Paths for `ssh_key` and `signing_key` can be relative to `~/.config/my-git/keys/`, `~/.ssh/`, or specified as absolute paths.
-* Optional `github_user` (or `git_user`) is used by `git-cargo-init` as the fallback owner when constructing the workspace `repository` URL if `remote.origin.url` is not configured.
+* Optional `github_org` and `github_user` allow `git-clone` to expand a bare repository name (without `@`, `/`, or `:`) to `git@github.com:<github_org|github_user>/<repo>` (checking `github_org` first, then `github_user`).
+* Optional `github_user` (or `git_user`) is also used by `git-cargo-init` as the fallback owner when constructing the workspace `repository` URL if `remote.origin.url` is not configured.
 
 ### Publish Token Fields
 
@@ -212,15 +213,20 @@ git-add-profile <profile>
 Clones a remote repository using the designated profile's SSH key and automatically configures repository-level identity and signing settings.
 
 ```bash
-git-clone <profile> <git-url> [target_directory] [git_flags...]
+git-clone <profile> <git-url|repo-name> [target_directory] [git_flags...]
 
 ```
+
+If `<repo-name>` does not contain `@`, `/`, or `:`, it is treated as a bare repository name and automatically expanded to `git@github.com:<owner>/<repo-name>`, looking up `github_org` in the profile first and falling back to `github_user`.
 
 #### Examples:
 
 ```bash
 # Clone into default folder
 git-clone work git@github.com:company/project.git
+
+# Clone by repository name using profile's github_org / github_user
+git-clone work project
 
 # Clone into a custom directory with additional Git arguments
 git-clone personal git@github.com:octocat/hello-world.git my-app --depth 1
@@ -229,9 +235,10 @@ git-clone personal git@github.com:octocat/hello-world.git my-app --depth 1
 
 #### What it does:
 
-1. Resolves and validates SSH key paths and permissions.
-2. Clones the remote repository using `-c core.sshCommand="ssh -i <key> -o IdentitiesOnly=yes"`.
-3. Navigates into the repository and writes local configurations:
+1. Expands bare repository names (without `@`, `/`, or `:`) to `git@github.com:<github_org|github_user>/<repo-name>`.
+2. Resolves and validates SSH key paths and permissions.
+3. Clones the remote repository using `-c core.sshCommand="ssh -i <key> -o IdentitiesOnly=yes"`.
+4. Navigates into the repository and writes local configurations:
 * `core.sshCommand`
 * `user.name` & `user.email`
 * `gpg.format = ssh`
