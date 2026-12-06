@@ -145,6 +145,7 @@ signing_key = work.pub
 
 * Paths for `ssh_key` and `signing_key` can be relative to `~/.config/my-git/keys/`, `~/.ssh/`, or specified as absolute paths.
 * Optional `github_org` and `github_user` allow `git-clone` to expand a bare repository name (without `@`, `/`, or `:`) to `git@github.com:<github_org|github_user>/<repo>` (checking `github_org` first, then `github_user`).
+* Optional `author` is used by `git-cargo-init` for `authors` in `Cargo.toml` (falling back to `<name> <<email>>` when unset).
 * Optional `github_user` (or `git_user`) is also used by `git-cargo-init` as the fallback owner when constructing the workspace `repository` URL if `remote.origin.url` is not configured.
 
 ### Publish Token Fields
@@ -499,9 +500,9 @@ git-cargo-init ./app-rs -p api
 #### What it does:
 
 1. Verifies the target directory (default `.`) is inside a Git working tree and resolves the bound `my-git` profile via `my-git.profile` or `user.email`.
-2. Extracts `name`, `email`, and optional `github_user` / `git_user` from the profile; derives the project name and `repository` URL from `remote.origin.url` (or the repository folder name), normalizing to lowercase and stripping any trailing `-rs` suffix.
+2. Extracts `name`, `email`, and optional `author` and `github_user` / `git_user` from the profile; derives the project name and `repository` URL from `remote.origin.url` (or the repository folder name), normalizing to lowercase and stripping any trailing `-rs` suffix.
 3. **New workspace mode** (when root `Cargo.toml` does not exist):
-   * Generates root `Cargo.toml` with `[workspace]` (`resolver = "2"`), `[workspace.package]` (`edition = "2024"`, `rust-version = "1.85"`, `license = "MIT OR Apache-2.0"`, profile `authors`, and `repository`), and `[workspace.dependencies]`.
+   * Generates root `Cargo.toml` with `[workspace]` (`resolver = "2"`), `[workspace.package]` (`edition = "2024"`, `rust-version = "1.85"`, `license = "MIT OR Apache-2.0"`, `authors` from `author` or `"<name> <<email>>"`, and `repository`), and `[workspace.dependencies]`.
    * Scaffolds the initial crate under `crates/<name>/` (default `crates/shared`) with starter code and unit tests, registering library crates in `[workspace.dependencies]`.
    * Creates `.gitignore`, `run-tests.sh`, `Justfile` (including `test`, `fmt`, `fmt-check`, `lint`, `bump-version`, `check`, and a `publish` recipe using `git-cargo-publish`), `LICENSE-MIT`, `LICENSE-APACHE`, and `docs/.gitkeep`.
 4. **Add-crate mode** (when root `Cargo.toml` exists; requires `-p <package>` or `-x <package>`):
